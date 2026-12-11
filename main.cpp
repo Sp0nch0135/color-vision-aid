@@ -7,23 +7,8 @@
 #include <string>
 #include <vector>
 #include <cstdlib>
+#include "Color.h"
 using namespace std;
-
-// Stores the name and RGB values of a color in a single object
-// Each RGB component ranges from 0 to 255
-class Color {
-public:
-    string name;
-    int red, green, blue;
-
-    // Constructor: initializes the color using the given values
-    Color(string n, int r, int g, int b) {
-        name = n;
-        red = r;
-        green = g;
-        blue = b;
-    }
-};
 
 // Function prototypes allow main() to call functions defined below it
 vector<Color> makeColorList();
@@ -62,7 +47,7 @@ int main() {
 
     cout << "Available colors: ";
     for (int i = 0; i < static_cast<int>(colors.size()); i++) {
-        cout << colors[i].name << " ";
+        cout << colors[i].getName() << " ";
     }
 
     // The number of combinations determines how many times the loop runs
@@ -142,7 +127,7 @@ string getVisionType(int choice) {
 // Return the index of the matching color so main() can access it
 int findColor(vector<Color>& colors, string name) {
     for (int i = 0; i < static_cast<int>(colors.size()); i++) {
-        if (colors[i].name == name) return i;
+        if (colors[i].getName() == name) return i;
     }
     return -1; // No matching color was found!!!
 }
@@ -156,13 +141,13 @@ string rateColors(const Color& first, const Color& second, string vision, string
     // abs() keeps each difference positive or zero before adding them
     // sry for long line of code :(
 
-    int difference = abs(first.red - second.red) + abs(first.green - second.green) + abs(first.blue - second.blue);
+    int difference = abs(first.getRed() - second.getRed()) + abs(first.getGreen() - second.getGreen()) + abs(first.getBlue() - second.getBlue());
 
     // Check common color combinations that may be difficult to distinguish
     // Check both possible orders so the order of user input does not matter
 
-    bool redGreen = (first.name == "red" && second.name == "green") || (first.name == "green" && second.name == "red");
-    bool blueYellow = (first.name == "blue" && second.name == "yellow") || (first.name == "yellow" && second.name == "blue");
+    bool redGreen = (first.getName() == "red" && second.getName() == "green") || (first.getName() == "green" && second.getName() == "red");
+    bool blueYellow = (first.getName() == "blue" && second.getName() == "yellow") || (first.getName() == "yellow" && second.getName() == "blue");
 
     // Check the vision-specific color pairs before using the RGB difference
     // Differences below 150 are poor, below 350 are moderate, and larger
