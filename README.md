@@ -69,3 +69,42 @@ Accessibility rating: POOR
 A report was saved to colorvision_report.txt.
 Finished evaluating the color palette.
 ```
+
+**version 3.0 Updates**
+
+The goal of version 3.0 is to build on the previous program by using a
+`Color` class to store the name and RGB values of each color. The constructor
+initializes these values when each color is added to the vector. The program
+still uses the same 11 colors and three types of color blindness.
+
+The class is declared in `Color.h` and its functions are defined in
+`Color.cpp`. The name and RGB values are private, and public getter
+functions allow the main program to read them without directly changing them.
+This demonstrates encapsulation and information hiding. The main program
+uses a vector of `Color` objects and calls `getName`, `getRed`, `getGreen`,
+and `getBlue` to access their stored values.
+
+The program now displays the available colors before asking the user to
+enter two lowercase color names for each combination. If an invalid color
+is entered, the user can try again without losing one of their combinations.
+The `findColor` function returns the position of the color in the vector.
+
+The program checks for color combinations that may be difficult to
+distinguish for the selected type of color blindness and uses the RGB
+differences to give each pair a poor, moderate, or good rating. The report
+also includes warnings and suggestions, such as using black and white or
+adding labels and patterns to help differentiate colors. These ratings are
+estimates and do not guarantee accessibility.
+
+The program uses `ofstream` to save the results in `colorvision_report.txt`.
+The new `showReport` function uses `ifstream` and `getline` to read the
+completed report and display it on the screen. This allows the user to view
+all of the results together after entering their color combinations.
+
+To compile version 3.0, keep `main.cpp`, `Color.h`, and `Color.cpp` in
+the same folder and include both C++ source files in the compile command:
+
+```bash
+g++ --std=c++11 main.cpp Color.cpp -o cvp
+./cvp
+```

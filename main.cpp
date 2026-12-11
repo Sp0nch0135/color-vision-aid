@@ -1,237 +1,206 @@
-#include <fstream>
+// Diego Schopp
+// RGB Color Vision Palette Advisor
+// Compares color pairs for a selected type of color blindness and saves
+// the estimated compatibility ratings to a txt.
 #include <iostream>
-#include <cstdlib>
+#include <fstream>
 #include <string>
 #include <vector>
-
+#include <cstdlib>
 using namespace std;
 
-const int POOR_RATING = 1;
-const int MODERATE_RATING = 2;
-const int GOOD_RATING = 3;
-
-struct Color
-{
-    // These values describe one color in the RGB color system.
+// Stores the name and RGB values of a color in a single object
+// Each RGB component ranges from 0 to 255
+class Color {
+public:
     string name;
-    int red;
-    int green;
-    int blue;
+    int red, green, blue;
+
+    // Constructor: initializes the color using the given values
+    Color(string n, int r, int g, int b) {
+        name = n;
+        red = r;
+        green = g;
+        blue = b;
+    }
 };
 
-// Makes the list of color names and RGB values used by the program.
+// Function prototypes allow main() to call functions defined below it
 vector<Color> makeColorList();
-// Changes the user's menu choice into a colorblindness type.
+
 string getVisionType(int choice);
-// Looks for the color name and copies its RGB values into selectedColor.
-bool findColor(const vector<Color> &colorList, const string &colorName,
-               Color &selectedColor);
-// Compares two colors and returns a rating from 1 to 3.
-int rateColors(const string &visionType, const Color &firstColor,
-               const Color &secondColor, bool &warning);
 
-// Runs the program and controls the user interaction.
-int main()
-{
-    int visionChoice;
-    int numberOfCombinations;
-    int combinationNumber;
-    string firstColorName;
-    string secondColorName;
-    string visionType;
-    Color firstColor;
-    Color secondColor;
-    bool firstColorFound;
-    bool secondColorFound;
-    bool warning;
-    int rating;
-    // Stores the colors that the user can choose from.
-    vector<Color> colorList;
-    // Opens the report file where the results will be saved.
-    ofstream report;
+int findColor(vector<Color>& colors, string name);
 
-    colorList = makeColorList();
+string rateColors(const Color& first, const Color& second, string vision, string& warning);
 
-    cout << "RGB Color Vision Palette Advisor" << endl;
-    cout << "Enter common color names such as blue, red, or green." << endl;
-    cout << "1. Protanopia" << endl;
-    cout << "2. Deuteranopia" << endl;
-    cout << "3. Tritanopia" << endl;
-    cout << "Type 1, 2, or 3 for the type you would like to test: ";
-    cin >> visionChoice;
+void showReport();
 
-    visionType = getVisionType(visionChoice);
-    if (visionType == "")
-    {
-        cout << "Invalid choice." << endl;
+int main() {
+    // Createlist of colors and declare variables for user input
+
+    vector<Color> colors = makeColorList();
+    int choice, combinations;
+    string color1, color2, warning, rating;
+
+    // Ask user to select a type of color blindness
+
+    cout << "RGB Color Vision Palette Advisor\n";
+    cout << "1. Protanopia\n2. Deuteranopia\n3. Tritanopia\n";
+    cout << "Choose your type of color blindness: ";
+    if (!(cin >> choice)) return 1;
+
+    // Convert the menu number into a vision type and reject choices that aren't possible
+
+    string vision = getVisionType(choice);
+    if (vision == "Invalid") {
+        cout << "Invalid choice.\n";
         return 1;
     }
 
-    cout << "How many color combinations would you like to test? ";
-    cin >> numberOfCombinations;
-    if (numberOfCombinations <= 0)
-    {
-        cout << "Please enter a positive number." << endl;
+    // Display the available colors and ask how many pairs to compare?
+
+    cout << "Available colors: ";
+    for (int i = 0; i < static_cast<int>(colors.size()); i++) {
+        cout << colors[i].name << " ";
+    }
+
+    // The number of combinations determines how many times the loop runs
+
+    cout << "\nHow many color combinations? ";
+    if (!(cin >> combinations) || combinations < 1) return 1;
+
+    // File output: create the report and check that it opened
+    // Opening with ofstream replaces the contents of any previous report
+
+    ofstream report("colorvision_report.txt");
+    if (!report) {
+        cout << "Could not open report.\n";
         return 1;
     }
 
-    report.open("colorvision_report.txt");
-    if (!report)
-    {
-        cout << "The report file could not be opened." << endl;
-        return 1;
+    report << "RGB Color Vision Palette Advisor\n";
+    report << "Vision type: " << vision << "\n\n";
+
+    // Repeat for each color combination entered by the user
+    for (int i = 0; i < combinations; i++) {
+        cout << "Enter two colors (lowercase): ";
+        if (!(cin >> color1 >> color2)) return 1;
+        // Find the position of each color in the vector
+        // A position of -1 means the entered color was not found
+        int firstIndex = findColor(colors, color1);
+        int secondIndex = findColor(colors, color2);
+        if (firstIndex == -1 || secondIndex == -1) {
+            cout << "Invalid color. Try again.\n";
+            i--; // Retry without counting the invalid combination
+        } else {
+            // Access the selected Color objects directly using their indexes
+            // rateColors returns the rating and updates the warning by reference
+            // Write both results to the report for this combination
+            rating = rateColors(colors[firstIndex], colors[secondIndex], vision, warning);
+            report << color1 << " and " << color2 << ": " << rating << "\n";
+            report << warning << "\n\n";
+        }
     }
 
-    report << "RGB Color Vision Accessibility Report" << endl;
-    report << "Vision type: " << visionType << endl;
-
-    for (combinationNumber = 1;
-         combinationNumber <= numberOfCombinations; ++combinationNumber)
-    {
-        cout << "Combination #" << combinationNumber << endl;
-        cout << "Enter the first color: ";
-        cin >> firstColorName;
-        cout << "Enter the second color: ";
-        cin >> secondColorName;
-
-        firstColorFound = findColor(colorList, firstColorName, firstColor);
-        secondColorFound = findColor(colorList, secondColorName, secondColor);
-
-        if (!firstColorFound || !secondColorFound)
-        {
-            cout << "That color is not in the library." << endl;
-            cout << "Use red, green, blue, yellow, purple, orange, pink, "
-                    "brown, gray, black, or white." << endl;
-            report.close();
-            return 1;
-        }
-
-        cout << firstColor.name << " is RGB(" << firstColor.red << ", "
-             << firstColor.green << ", " << firstColor.blue << ")." << endl;
-        cout << secondColor.name << " is RGB(" << secondColor.red << ", "
-             << secondColor.green << ", " << secondColor.blue << ")." << endl;
-
-        rating = rateColors(visionType, firstColor, secondColor,
-                            warning);
-
-        if (warning)
-        {
-            cout << "These colors may be difficult to differentiate." << endl;
-        }
-        else
-        {
-            cout << "These colors may be easier to differentiate." << endl;
-        }
-
-        cout << "Accessibility rating: ";
-        if (rating == POOR_RATING)
-        {
-            cout << "POOR" << endl;
-        }
-        else if (rating == MODERATE_RATING)
-        {
-            cout << "MODERATE" << endl;
-        }
-        else
-        {
-            cout << "GOOD" << endl;
-        }
-
-        report << firstColor.name << " and " << secondColor.name
-               << " - rating " << rating << " out of " << GOOD_RATING
-               << endl;
-    }
-
+    report << "Ratings are estimates, not accessibility certification.\n";
+    report << "Use labels or patterns in addition to color.\n";
+    // Close the output file before opening it for reading
     report.close();
-    cout << "A report was saved to colorvision_report.txt." << endl;
-    cout << "Finished evaluating the color palette." << endl;
+    // Read the completed report back from the file and display it
+    showReport();
     return 0;
 }
 
-// Creates and returns the small color library.
-vector<Color> makeColorList()
-{
-    vector<Color> colorList;
-
-    colorList.push_back({"red", 255, 0, 0});
-    colorList.push_back({"green", 0, 128, 0});
-    colorList.push_back({"blue", 0, 0, 255});
-    colorList.push_back({"yellow", 255, 255, 0});
-    colorList.push_back({"purple", 128, 0, 128});
-    colorList.push_back({"orange", 255, 165, 0});
-    colorList.push_back({"pink", 255, 192, 203});
-    colorList.push_back({"brown", 165, 42, 42});
-    colorList.push_back({"gray", 128, 128, 128});
-    colorList.push_back({"black", 0, 0, 0});
-    colorList.push_back({"white", 255, 255, 255});
-
-    return colorList;
+// Creates and returns a vector containing all 11 colors
+// Each Color object is initialized with its name and RGB values
+vector<Color> makeColorList() {
+    vector<Color> colors = {
+        Color("red", 255, 0, 0), Color("green", 0, 128, 0),
+        Color("blue", 0, 0, 255), Color("yellow", 255, 255, 0),
+        Color("purple", 128, 0, 128), Color("orange", 255, 165, 0),
+        Color("pink", 255, 192, 203), Color("brown", 165, 42, 42),
+        Color("gray", 128, 128, 128), Color("black", 0, 0, 0),
+        Color("white", 255, 255, 255)
+    };
+    return colors;
 }
 
-// Matches the user's menu choice to a colorblindness type.
-string getVisionType(int choice)
-{
-    if (choice == 1)
-    {
-        return "protanopia";
+// Pass by value: choice is copied, so the og variable is unchanged
+// The switch returns the vision type corresponding to the menu selection
+string getVisionType(int choice) {
+    switch (choice) {
+        case 1: return "Protanopia";
+        case 2: return "Deuteranopia";
+        case 3: return "Tritanopia";
+        default: return "Invalid";
     }
-    if (choice == 2)
-    {
-        return "deuteranopia";
-    }
-    if (choice == 3)
-    {
-        return "tritanopia";
-    }
-    return "";
 }
 
-// Searches the vector and returns the matching RGB color.
-bool findColor(const vector<Color> &colorList, const string &colorName,
-               Color &selectedColor)
-{
-    size_t colorNumber;
-
-    for (colorNumber = 0; colorNumber < colorList.size(); ++colorNumber)
-    {
-        if (colorList[colorNumber].name == colorName)
-        {
-            selectedColor = colorList[colorNumber];
-            return true;
-        }
+// Search vector for a color with the same name as the user input
+// The vector is passed by reference to avoid making a copy
+// Return the index of the matching color so main() can access it
+int findColor(vector<Color>& colors, string name) {
+    for (int i = 0; i < static_cast<int>(colors.size()); i++) {
+        if (colors[i].name == name) return i;
     }
-    return false;
+    return -1; // No matching color was found!!!
 }
 
-// Compares RGB values and determines the accessibility rating.
-int rateColors(const string &visionType, const Color &firstColor,
-               const Color &secondColor, bool &warning)
-{
-    int totalDifference;
-    bool redGreenPair;
-    bool blueYellowPair;
+// Pass by reference: warning is updated for the report
+/* The two color objects are passed by const reference so they are not copied
+   or modified The function returns the compatibility rating as a string */
 
-    totalDifference = abs(firstColor.red - secondColor.red) +
-                      abs(firstColor.green - secondColor.green) +
-                      abs(firstColor.blue - secondColor.blue);
-    redGreenPair = (firstColor.name == "red" && secondColor.name == "green") ||
-                   (firstColor.name == "green" && secondColor.name == "red");
-    blueYellowPair =
-        (firstColor.name == "blue" && secondColor.name == "yellow") ||
-        (firstColor.name == "yellow" && secondColor.name == "blue");
+string rateColors(const Color& first, const Color& second, string vision, string& warning) {
+    // Calculate the total difference between the RGB values
+    // abs() keeps each difference positive or zero before adding them
+    // sry for long line of code :(
 
-    warning = (visionType == "protanopia" ||
-               visionType == "deuteranopia") && redGreenPair;
-    warning = warning || (visionType == "tritanopia" && blueYellowPair);
+    int difference = abs(first.red - second.red) + abs(first.green - second.green) + abs(first.blue - second.blue);
 
-    if (warning || totalDifference < 100)
-    {
-        return POOR_RATING;
+    // Check common color combinations that may be difficult to distinguish
+    // Check both possible orders so the order of user input does not matter
+
+    bool redGreen = (first.name == "red" && second.name == "green") || (first.name == "green" && second.name == "red");
+    bool blueYellow = (first.name == "blue" && second.name == "yellow") || (first.name == "yellow" && second.name == "blue");
+
+    // Check the vision-specific color pairs before using the RGB difference
+    // Differences below 150 are poor, below 350 are moderate, and larger
+    // differences are great!! These thresholds are simplf estimates
+
+    if (((vision == "Protanopia" || vision == "Deuteranopia") && redGreen) || (vision == "Tritanopia" && blueYellow)) {
+        warning = "These colors may be difficult to distinguish. Try black and white.";
+        return "POOR";
+    } else if (difference < 150) {
+        warning = "Colors have similar RGB values. Try more distinct colors.";
+        return "POOR";
+    } else if (difference < 350) {
+        warning = "Use labels or patterns to help distinguish these colors.";
+        return "MODERATE";
+    } else {
+        warning = "Large RGB difference; check actual accessibility before use.";
+        return "GOOD";
     }
-    if (totalDifference < 300)
-    {
-        return MODERATE_RATING;
-    }
-    return GOOD_RATING;
 }
 
+// Void function: reads the saved report and displays it on the screen
+
+void showReport() {
+
+    // Open the same file created in main() and check for a file error
+    ifstream report("colorvision_report.txt");
+    string line;
+    if (!report) {
+        cout << "Could not read report.\n";
+        return;
+    }
+
+    cout << "\n--- Report ---\n";
+    // File input: getline reads an entire line, including spaces
+    // The while loop stops when there are no more lines to read
+    
+    while (getline(report, line)) {
+        cout << line << endl;
+    }
+    report.close();
+}
